@@ -1,13 +1,53 @@
 from fastapi import (FastAPI, status, HTTPException)
+from pathlib import Path
+from contextlib import asynccontextmanager
 
-app = FastAPI()
+import sqlite3
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE_PATH = BASE_DIR / "tasks.db"
 
 tasks = [
     {"id": 1, "title": "learn FastAPI", "completed": False},
     {"id": 2, "title": "build a Task API", "completed": False},
     {"id": 3, "title": "test API endpoints", "completed": True},
 ]
+
+def init_db():
+
+    with sqlite3.connect(DATABASE_PATH) as connection:
+
+        #create the tasks table if it doesn't exist
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+
+        #check whether table already contains tasks
+        cursor = connection.execute("SELECT COUNT(*) FROM tasks")
+
+        task_count = cursor.fetchone()[0]
+
+        #insert example tasks only if table is empty
+        if task_count == 0:
+            example_tasks = [
+                ("learn FastAPI", False),
+                ("build a Task API", False),
+                ("test API endpoints", True),
+            ]
+
+            connection.executemany("INSERT INTO tasks (title, done) VALUES (?, ?)", example_tasks)
 
 @app.get("/")
 def hello():
