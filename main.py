@@ -28,7 +28,6 @@ tasks = [
 ]
 
 def init_db():
-
     with sqlite3.connect(DATABASE_PATH) as connection:
 
         #create the tasks table if it doesn't exist
@@ -73,17 +72,30 @@ def health():
 
 @app.post("/tasks/", status_code = status.HTTP_201_CREATED)
 def create_task(data: dict):
-    """Create a new task"""
     title = data.get("title")
 
     if not title:
         raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "Title is required and cannot be empty")
 
-    task_id = len(tasks) + 1
-    completed = data.get("done", False)
+    done = data.get("done", False)
 
-    task = {"id": task_id, "title": title, "done": completed}
-    tasks.append(task)
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO tasks (title, done)
+            VALUES (?, ?)
+            """,
+            (title, done)
+        )
+        connection.commit()
+
+        task_id = cursor.lastrowid
+
+    task = {
+        "id": task_id,
+        "title": title,
+        "done": done,
+    }
 
     return task
 
