@@ -1,6 +1,7 @@
 from fastapi import (FastAPI, status, HTTPException)
+from fastapi.responses import JSONResponse
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 
 import sqlite3
 
@@ -15,6 +16,11 @@ app = FastAPI(lifespan=lifespan)
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = BASE_DIR / "tasks.db"
 
+def get_connection():
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+    
 tasks = [
     {"id": 1, "title": "learn FastAPI", "completed": False},
     {"id": 2, "title": "build a Task API", "completed": False},
@@ -84,14 +90,36 @@ def create_task(data: dict):
 
 @app.get("/tasks")
 def get_all_tasks():
-    """Get all tasks"""
+    #Get all tasks from the db
+    with closing(get_connection()) as connection:
+        cursor = connection.execute("SELECT * FROM tasks")
+        rows = cursor.fetchall()
+
+        tasks = [
+            {
+                "id": row["id"],
+                "title": row["title"],
+                "done": bool(row["done"]),
+            }
+            for row in rows
+        ]
     return tasks
 
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int):
-    task = next((task for task in tasks if task["id"] == task_id), None)
-    if task is None:
-        raise HTTPException(status_code=404, detail="Task {task_id} not found")
+    with closing(get_connection()) as connection:
+        cursor = connection.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+        row = cursor.fetchone()
+
+        if row is None:
+            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "Task not found"})
+        
+        task = {
+            "id": row["id"],
+            "title": row["title"],
+            "done": bool(row["done"]),
+        }
+
     return task
 
 @app.put("/tasks/{task_id}")
