@@ -1,112 +1,154 @@
 # Kaydee's FastAPI Task API
 
-A simple RESTful Task Management API built with Python, FastAPI, and SQLite. It supports full CRUD (Create, Read, Update, Delete) operations with persistent data storage.
+A RESTful Task Management API built with **Python, FastAPI, PostgreSQL, and Docker**. Supports full CRUD operations with persistent PostgreSQL storage.
 
-## Installation and Setup
+## Features
 
-### 1. Clone the repository
+- Create, retrieve, update, and delete tasks.
+- PostgreSQL database integration using Psycopg 3.
+- Automatic database table initialization.
+- Automatic sample data seeding when the database is empty.
+- Dockerized FastAPI and PostgreSQL services.
+- Persistent database storage using Docker named volumes.
+- Interactive API documentation through Swagger UI.
 
-```bash
-git clone <your-repository-url>
-cd <your-project-folder>
-```
+## Requirements
 
-### 2. Create and activate a virtual environment
+- Docker Desktop
+- Git
 
-**Windows:**
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-```
+## Installation and Running
 
-**macOS / Linux:**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Install dependencies
+Clone the repository:
 
 ```bash
-pip install -r requirements.txt
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd task-crud
 ```
 
-### 4. Start the server
+Build and start the application:
 
 ```bash
-uvicorn main:app --reload
+docker compose up --build -d
 ```
 
-Once running, access:
+Open Swagger UI:
 
-- **Swagger UI:** http://127.0.0.1:8000/docs
-- **API Root:** http://127.0.0.1:8000/
-- **Health Check:** http://127.0.0.1:8000/health
+**http://127.0.0.1:8000/docs**
 
-The SQLite database (`tasks.db`) and its table are initialized automatically when the application starts. Example tasks are inserted when the table is empty.
+The API is now ready to use.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | Root check returning API name and version |
-| `GET` | `/health` | Health check endpoint |
-| `GET` | `/tasks` | Retrieve all tasks |
-| `GET` | `/tasks/{task_id}` | Retrieve a single task by ID |
-| `POST` | `/tasks/` | Create a new task |
-| `PUT` | `/tasks/{task_id}` | Update a task's title or status |
-| `DELETE` | `/tasks/{task_id}` | Delete a task by ID |
+|---|---|---|
+| GET | `/` | API information |
+| GET | `/health` | Health status |
+| GET | `/tasks` | Retrieve all tasks |
+| GET | `/tasks/{task_id}` | Retrieve a specific task |
+| POST | `/tasks/` | Create a task |
+| PUT | `/tasks/{task_id}` | Update a task |
+| DELETE | `/tasks/{task_id}` | Delete a task |
 
 ## Example Requests
-
-### Retrieve all tasks
-
-```bash
-curl http://127.0.0.1:8000/tasks
-```
-
-Example response:
-
-```json
-[
-  {
-    "id": 1,
-    "title": "learn FastAPI",
-    "done": false
-  },
-  {
-    "id": 2,
-    "title": "build a Task API",
-    "done": false
-  },
-  {
-    "id": 3,
-    "title": "test API endpoints",
-    "done": true
-  }
-]
-```
 
 ### Create a task
 
 ```bash
-curl -X POST http://127.0.0.1:8000/tasks/ \
+curl -i -X POST http://127.0.0.1:8000/tasks/ \
   -H "Content-Type: application/json" \
-  -d "{\"title\":\"Learn SQLite\",\"done\":false}"
+  -d "{\"title\":\"Learn PostgreSQL\",\"done\":false}"
 ```
 
-## Database
+### Retrieve all tasks
 
-This project uses SQLite for persistent task storage.
+```bash
+curl -i http://127.0.0.1:8000/tasks
+```
 
-- Database file: `tasks.db`
-- Table: `tasks`
-- Columns:
-  - `id`: Integer primary key
-  - `title`: Task title
-  - `done`: Completion status (Boolean represented as an integer in SQLite)
+### Update a task
 
-Task data persists across application restarts.
+```bash
+curl -i -X PUT http://127.0.0.1:8000/tasks/1 \
+  -H "Content-Type: application/json" \
+  -d "{\"title\":\"Master PostgreSQL\",\"done\":true}"
+```
+
+### Delete a task
+
+```bash
+curl -i -X DELETE http://127.0.0.1:8000/tasks/1
+```
+
+## Environment Configuration
+
+The `.env.example` file provides the environment variable configuration for running the application directly outside Docker.
+
+Copy it to `.env` and configure your database connection:
+
+```env
+DATABASE_URL=postgresql://postgres:dev@localhost:5433/tasks
+```
+
+The Docker Compose configuration supplies the API container with its own database connection using the Docker service hostname `db`.
+
+Never commit your actual `.env` file.
+
+## Docker Commands
+
+Start the application:
+
+```bash
+docker compose up --build -d
+```
+
+View running containers:
+
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs api
+```
+
+Stop containers:
+
+```bash
+docker compose down
+```
+
+The PostgreSQL database uses a named Docker volume, so database records persist when containers are stopped or recreated. Do not use `docker compose down -v` if you want to preserve the database.
+
+## Technology Stack
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- PostgreSQL 16
+- Psycopg 3
+- Docker
+- Docker Compose
+
+## Project Structure
+
+```text
+task-crud/
+├── main.py
+├── requirements.txt
+├── Dockerfile
+├── compose.yaml
+├── .dockerignore
+├── .gitignore
+├── .env.example
+└── README.md
+```
+
+## Development Notes
+
+This project was developed as part of the FLYRANK Backend Internship Track, progressing from an in-memory task application to SQLite persistence and finally PostgreSQL containerization.
 
 ## Swagger UI Preview
 
