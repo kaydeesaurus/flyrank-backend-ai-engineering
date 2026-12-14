@@ -1,9 +1,10 @@
 from fastapi import (FastAPI, status, HTTPException)
 from fastapi.responses import JSONResponse
-from pathlib import Path
+import os
 from contextlib import asynccontextmanager, closing
 
-import sqlite3
+import psycopg
+from dotenv import load_dotenv
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -13,13 +14,16 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = BASE_DIR / "tasks.db"
+load_dotenv()
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL environment variable is not configured")
+
 
 def get_connection():
-    connection = sqlite3.connect(DATABASE_PATH)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return psycopg.connect(DATABASE_URL)
     
 tasks = [
     {"id": 1, "title": "learn FastAPI", "completed": False},
@@ -28,31 +32,36 @@ tasks = [
 ]
 
 def init_db():
-    with sqlite3.connect(DATABASE_PATH) as connection:
+    with closing(get_connection()) as connection:
+        with connection.cursor() as cursor:
 
-        #create the tasks table if it doesn't exist
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY,
-                title TEXT NOT NULL,
-                done INTEGER NOT NULL DEFAULT 0
-            )
-        """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    done BOOLEAN NOT NULL DEFAULT FALSE
+                )
+            """)
 
-        #check whether table already contains tasks
-        cursor = connection.execute("SELECT COUNT(*) FROM tasks")
+            cursor.execute("SELECT COUNT(*) FROM tasks")
+            task_count = cursor.fetchone()[0]
 
-        task_count = cursor.fetchone()[0]
+            if task_count == 0:
+                example_tasks = [
+                    ("learn FastAPI", False),
+                    ("build a Task API", False),
+                    ("test API endpoints", True),
+                ]
 
-        #insert example tasks only if table is empty
-        if task_count == 0:
-            example_tasks = [
-                ("learn FastAPI", False),
-                ("build a Task API", False),
-                ("test API endpoints", True),
-            ]
+                cursor.executemany(
+                    """
+                    INSERT INTO tasks (title, done)
+                    VALUES (%s, %s)
+                    """,
+                    example_tasks
+                )
 
-            connection.executemany("INSERT INTO tasks (title, done) VALUES (?, ?)", example_tasks)
+        connection.commit()
 
 @app.get("/")
 def hello():
