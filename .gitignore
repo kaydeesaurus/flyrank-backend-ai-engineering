@@ -1,10 +1,21 @@
-.env
-.env*
-
-.venv
+# Python
 .venv/
-
+venv/
 __pycache__/
 *.py[cod]
 
+# Environment variables
+.env
+
+# SQLite
 *.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
