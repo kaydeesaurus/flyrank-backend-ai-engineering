@@ -4,6 +4,7 @@ import os
 from contextlib import asynccontextmanager, closing
 
 import psycopg
+from psycopg.rows import dict_row
 from dotenv import load_dotenv
 
 @asynccontextmanager
@@ -23,7 +24,7 @@ if not DATABASE_URL:
 
 
 def get_connection():
-    return psycopg.connect(DATABASE_URL)
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
     
 tasks = [
     {"id": 1, "title": "learn FastAPI", "completed": False},
@@ -44,7 +45,7 @@ def init_db():
             """)
 
             cursor.execute("SELECT COUNT(*) FROM tasks")
-            task_count = cursor.fetchone()[0]
+            task_count = cursor.fetchone()["count"]
 
             if task_count == 0:
                 example_tasks = [
@@ -111,35 +112,44 @@ def create_task(data: dict):
 
 @app.get("/tasks")
 def get_all_tasks():
-    #Get all tasks from the db
     with closing(get_connection()) as connection:
-        cursor = connection.execute("SELECT * FROM tasks")
-        rows = cursor.fetchall()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM tasks")
+            rows = cursor.fetchall()
 
-        tasks = [
-            {
-                "id": row["id"],
-                "title": row["title"],
-                "done": bool(row["done"]),
-            }
-            for row in rows
-        ]
+            tasks = [
+                {
+                    "id": row["id"],
+                    "title": row["title"],
+                    "done": row["done"],
+                }
+                for row in rows
+            ]
+
     return tasks
 
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int):
     with closing(get_connection()) as connection:
-        cursor = connection.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
-        row = cursor.fetchone()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT * FROM tasks WHERE id = %s",
+                (task_id,)
+            )
 
-        if row is None:
-            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "Task not found"})
-        
-        task = {
-            "id": row["id"],
-            "title": row["title"],
-            "done": bool(row["done"]),
-        }
+            row = cursor.fetchone()
+
+            if row is None:
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={"error": "Task not found"}
+                )
+
+            task = {
+                "id": row["id"],
+                "title": row["title"],
+                "done": row["done"],
+            }
 
     return task
 
