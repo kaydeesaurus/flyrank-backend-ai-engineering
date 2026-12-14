@@ -80,34 +80,38 @@ def health():
         "status": "ok",
     }
 
-@app.post("/tasks/", status_code = status.HTTP_201_CREATED)
+@app.post("/tasks/", status_code=status.HTTP_201_CREATED)
 def create_task(data: dict):
     title = data.get("title")
 
     if not title:
-        raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "Title is required and cannot be empty")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Title is required and cannot be empty"
+        )
 
     done = data.get("done", False)
 
     with closing(get_connection()) as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO tasks (title, done)
-            VALUES (?, ?)
-            """,
-            (title, done)
-        )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO tasks (title, done)
+                VALUES (%s, %s)
+                RETURNING *
+                """,
+                (title, done)
+            )
+
+            row = cursor.fetchone()
+
         connection.commit()
 
-        task_id = cursor.lastrowid
-
-    task = {
-        "id": task_id,
-        "title": title,
-        "done": done,
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": row["done"]
     }
-
-    return task
 
 
 @app.get("/tasks")
@@ -156,49 +160,61 @@ def get_task(task_id: int):
 @app.put("/tasks/{task_id}")
 def update_task(task_id: int, data: dict):
     with closing(get_connection()) as connection:
-        cursor = connection.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)) #find existing task
-        row = cursor.fetchone()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT * FROM tasks WHERE id = %s",
+                (task_id,)
+            )
 
-        if row is None:
-            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "Task not found"})
-        
-        #preserve existing values if not provided in the request
-        title = data.get("title")
-        done = data.get("done")
+            row = cursor.fetchone()
 
-        updated_title = title if title is not None else row["title"]
-        updated_done = done if done is not None else bool(row["done"])
+            if row is None:
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={"error": "Task not found"}
+                )
 
-        #update db record
-        connection.execute(
-            """
-            UPDATE tasks
-            SET title = ?, done = ?
-            WHERE id = ?
-            """,
-            (updated_title, updated_done, task_id)
-        )
+            title = data.get("title")
+            done = data.get("done")
+
+            updated_title = title if title is not None else row["title"]
+            updated_done = done if done is not None else row["done"]
+
+            cursor.execute(
+                """
+                UPDATE tasks
+                SET title = %s, done = %s
+                WHERE id = %s
+                RETURNING *
+                """,
+                (updated_title, updated_done, task_id)
+            )
+
+            updated_task = cursor.fetchone()
 
         connection.commit()
 
-        task = {
-            "id": task_id,
-            "title": updated_title,
-            "done": updated_done,
-        }
-
-    return task
-
+    return {
+        "id": updated_task["id"],
+        "title": updated_task["title"],
+        "done": updated_task["done"]
+    }
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: int):
     with closing(get_connection()) as connection:
-        cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM tasks WHERE id = %s",
+                (task_id,)
+            )
 
-        #check whether a record was deleted
-        if cursor.rowcount == 0:
-            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "Task not found"})
-        
+            if cursor.rowcount == 0:
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={"error": "Task not found"}
+                )
+
         connection.commit()
-    
+
     return None
