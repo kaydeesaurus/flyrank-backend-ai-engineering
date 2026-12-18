@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, closing
 
 import psycopg
 from psycopg.rows import dict_row
+from supabase import create_client, Client
 from dotenv import load_dotenv
 
 @asynccontextmanager
@@ -18,6 +19,10 @@ app = FastAPI(lifespan=lifespan)
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL environment variable is not configured")
